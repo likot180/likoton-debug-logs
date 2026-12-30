@@ -4,7 +4,7 @@
  * Plugin URI: https://likoton.pl
  * Description: Collects and displays WordPress and PHP debug logs with filters, live view and dark mode
  * Author: LiKoToN
- * Version: 2.1.0
+ * Version: 2.2.0
  * License: GPLv3
  * License URI: License URI: https://www.gnu.org/licenses/gpl-3.0-standalone.html
  * Text Domain: likoton-debug-logs
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'LIKOTON_DEBUG_LOGS_VERSION', '2.1.0' );
+define( 'LIKOTON_DEBUG_LOGS_VERSION', '2.2.0' );
 define( 'LIKOTON_DEBUG_LOGS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LIKOTON_DEBUG_LOGS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 

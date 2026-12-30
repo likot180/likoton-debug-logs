@@ -10,6 +10,52 @@ class Likoton_Debug_Logs_Assets {
 
     public static function init() {
         add_action( 'admin_enqueue_scripts', [ __CLASS__, 'enqueue' ] );
+        add_filter( 'admin_body_class', [ __CLASS__, 'body_class' ] );
+        add_action( 'admin_head', [ __CLASS__, 'early_theme' ] );
+    }
+
+    /* Marks the plugin screens so the styles (and the dark theme) can be scoped to them. */
+    public static function body_class( $classes ) {
+        $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+        if ( $screen && false !== strpos( $screen->id, 'likoton-debug-logs-' ) ) {
+            $classes .= ' ldl-page';
+        }
+
+        return $classes;
+    }
+
+    /* Panel theme: system, light or dark. Before the theme option existed there was only a "Dark mode" switch. */
+    public static function get_theme() {
+        $theme = get_option( 'likoton_debug_logs_theme', '' );
+
+        if ( in_array( $theme, [ 'system', 'light', 'dark' ], true ) ) {
+            return $theme;
+        }
+
+        $dark_mode = get_option( 'likoton_debug_logs_dark_mode', null );
+
+        if ( null === $dark_mode ) {
+            return 'system';
+        }
+
+        return $dark_mode ? 'dark' : 'light';
+    }
+
+    /* Tiny script in <head>: marks <html> as dark before the first paint (no light flash), also for "system". */
+    public static function early_theme() {
+        $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+        $theme  = self::get_theme();
+
+        if ( ! $screen || false === strpos( $screen->id, 'likoton-debug-logs-' ) || 'light' === $theme ) {
+            return;
+        }
+
+        wp_print_inline_script_tag(
+            'dark' === $theme
+                ? "document.documentElement.classList.add('ldl-is-dark');"
+                : "if(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches){document.documentElement.classList.add('ldl-is-dark');}"
+        );
     }
 
     public static function enqueue( $hook ) {
@@ -25,15 +71,13 @@ class Likoton_Debug_Logs_Assets {
 			filemtime( LIKOTON_DEBUG_LOGS_PLUGIN_DIR . 'assets/admin.css' )
 		);
 
-		// CSS (dark)
-		if ( get_option( 'likoton_debug_logs_dark_mode', 0 ) ) {
-			wp_enqueue_style(
-				'likoton-debug-logs-admin-dark',
-				LIKOTON_DEBUG_LOGS_PLUGIN_URL . 'assets/admin-dark.css',
-				[ 'likoton-debug-logs-admin' ],
-				filemtime( LIKOTON_DEBUG_LOGS_PLUGIN_DIR . 'assets/admin-dark.css' )
-			);
-		}
+		// CSS (dark): active only under body.ldl-is-dark, so the toggle works without a reload.
+		wp_enqueue_style(
+			'likoton-debug-logs-admin-dark',
+			LIKOTON_DEBUG_LOGS_PLUGIN_URL . 'assets/admin-dark.css',
+			[ 'likoton-debug-logs-admin' ],
+			filemtime( LIKOTON_DEBUG_LOGS_PLUGIN_DIR . 'assets/admin-dark.css' )
+		);
 
 		// JS
 		wp_enqueue_script(
@@ -54,6 +98,8 @@ class Likoton_Debug_Logs_Assets {
 			'locale'      => str_replace( '_', '-', Likoton_Debug_Logs_Installer::get_selected_language() ?: get_user_locale() ),
 			'i18n'        => [
 				'today'         => __( 'Today', 'likoton-debug-logs' ),
+				'saving'        => __( 'Saving…', 'likoton-debug-logs' ),
+				'saved'         => __( 'Saved', 'likoton-debug-logs' ),
 				'clear'         => __( 'Clear', 'likoton-debug-logs' ),
 				/* translators: %d: number of logs shown in the table */
 				'logsCount'     => __( 'Logs: %d', 'likoton-debug-logs' ),

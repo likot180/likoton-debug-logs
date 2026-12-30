@@ -65,7 +65,7 @@ class Likoton_Debug_Logs_Admin {
             wp_die( -1 );
         }
 
-        $dark_mode  = isset( $_POST['likoton_debug_logs_dark_mode'] ) ? 1 : 0;
+        $theme      = self::sanitize_theme( isset( $_POST['likoton_debug_logs_theme'] ) ? sanitize_key( wp_unslash( $_POST['likoton_debug_logs_theme'] ) ) : '' );
         $ignore_enabled = isset( $_POST['likoton_debug_logs_ignore_enabled'] ) ? 1 : 0;
         $language       = self::sanitize_language( isset( $_POST['likoton_debug_logs_language'] ) ? sanitize_text_field( wp_unslash( $_POST['likoton_debug_logs_language'] ) ) : '' );
         $capability = isset( $_POST['likoton_debug_logs_capability'] )
@@ -89,7 +89,7 @@ class Likoton_Debug_Logs_Admin {
                 : [];
 
         update_option( 'likoton_debug_logs_enabled_levels', $levels );
-        update_option( 'likoton_debug_logs_dark_mode', $dark_mode );
+        update_option( 'likoton_debug_logs_theme', $theme );
         update_option( 'likoton_debug_logs_ignore_enabled', $ignore_enabled );
         update_option( 'likoton_debug_logs_language', $language );
         update_option( 'likoton_debug_logs_capability', $capability );
@@ -205,6 +205,10 @@ class Likoton_Debug_Logs_Admin {
     /* Only a shipped language (or '' for "System default") may be stored. */
     private static function sanitize_language( $language ) {
         return isset( Likoton_Debug_Logs_Installer::get_available_languages()[ $language ] ) ? $language : '';
+    }
+
+    private static function sanitize_theme( $theme ) {
+        return in_array( $theme, [ 'system', 'light', 'dark' ], true ) ? $theme : 'system';
     }
 
     /* Whether the "ignore selected records" feature is switched on in the settings. */
@@ -400,42 +404,117 @@ class Likoton_Debug_Logs_Admin {
     /* Header */
     public static function render_header() {
         ?>
-            <h1>LiKoToN Debug Logs</h1>
+        <div class="ldl-head">
+            <h1>
+                <span class="dashicons dashicons-list-view" aria-hidden="true"></span>
+                LiKoToN Debug Logs
+            </h1>
+            <div class="ldl-tools">
+                <span class="ldl-save" id="ldl-save" role="status" aria-live="polite" hidden><i aria-hidden="true"></i><span id="ldl-save-text"><?php esc_html_e( 'Saved', 'likoton-debug-logs' ); ?></span><button type="button" class="ldl-link ldl-retry" id="ldl-retry" hidden><?php esc_html_e( 'Error – retry', 'likoton-debug-logs' ); ?></button></span>
+            </div>
+        </div>
+        <hr class="wp-header-end" />
         <?php
     }
 
-    /* Render Logs page */
+    /* Tabs in display order: slug => title. */
+    private static function get_tabs() {
+        return [
+            'logs'     => __( 'Logs', 'likoton-debug-logs' ),
+            'ignored'  => __( 'Ignored', 'likoton-debug-logs' ),
+            'settings' => __( 'Settings', 'likoton-debug-logs' ),
+            'donation' => __( 'Donation', 'likoton-debug-logs' ),
+        ];
+    }
+
     public static function render_logs_page() {
+        self::render_app( 'logs' );
+    }
+
+    public static function render_ignored_page() {
+        self::render_app( 'ignored' );
+    }
+
+    public static function render_settings_page() {
+        self::render_app( 'settings' );
+    }
+
+    public static function render_donation_page() {
+        self::render_app( 'donation' );
+    }
+
+    /* Whether the current request is for the given tab's page. */
+    private static function is_requested_page( $slug ) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only comparison, no state change
+        return isset( $_GET['page'] ) && 'likoton-debug-logs-' . $slug === sanitize_key( wp_unslash( $_GET['page'] ) );
+    }
+
+    /* The whole screen: every tab is rendered at once and switched in the browser. */
+    private static function render_app( $active ) {
+        $tabs = self::get_tabs();
+
+        // The "Ignored" tab exists only while the feature is switched on.
+        if ( ! self::is_ignore_enabled() ) {
+            unset( $tabs['ignored'] );
+        }
+
+        if ( ! isset( $tabs[ $active ] ) ) {
+            $active = 'logs';
+        }
         ?>
-        <div id="ldl-toast" class="ldl-toast" style="display:none;"></div>
-
-        <?php self::render_confirm_modal(); ?>
-
         <div class="wrap">
-            <?php
-            self::render_header();
+            <div id="ldl-app" class="ldl-app">
+                <?php
+                self::render_header();
 
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flag set by wp_safe_redirect after nonce-verified delete
-            if ( isset( $_GET['deleted'] ) ) : ?>
-                <div class="notice notice-success is-dismissible">
-                    <p><?php esc_html_e( 'All logs deleted.', 'likoton-debug-logs' ); ?></p>
-                </div>
-            <?php endif; ?>
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only flag set by wp_safe_redirect after nonce-verified delete
+                if ( isset( $_GET['deleted'] ) ) : ?>
+                    <div class="notice notice-success is-dismissible">
+                        <p><?php esc_html_e( 'All logs deleted.', 'likoton-debug-logs' ); ?></p>
+                    </div>
+                <?php endif; ?>
 
-            <?php self::render_tabs( 'logs' ); ?>
-            <?php self::render_logs_content(); ?>
+                <?php self::render_tabs( $tabs, $active ); ?>
+
+                <?php foreach ( $tabs as $slug => $title ) : ?>
+                    <div class="ldl-pane" role="tabpanel" id="ldl-panel-<?php echo esc_attr( $slug ); ?>" aria-labelledby="ldl-tab-<?php echo esc_attr( $slug ); ?>" data-tab="<?php echo esc_attr( $slug ); ?>"<?php echo $slug === $active ? '' : ' hidden'; ?>>
+                        <?php
+                        switch ( $slug ) {
+                            case 'logs':
+                                self::render_logs_content();
+                                break;
+                            case 'ignored':
+                                self::render_ignored_content();
+                                break;
+                            case 'settings':
+                                self::render_settings_content();
+                                break;
+                            case 'donation':
+                                self::render_donation_content();
+                                break;
+                        }
+                        ?>
+                    </div>
+                <?php endforeach; ?>
+
+                <div id="ldl-toast" class="ldl-toast" style="display:none;"></div>
+
+                <?php self::render_confirm_modal(); ?>
+            </div>
         </div>
         <?php
     }
 
-    /* Render Ignored page: the list of ignored records with their repeat counters. */
-    public static function render_ignored_page() {
+    /* Ignored tab: the list of ignored records with their repeat counters. */
+    private static function render_ignored_content() {
         // phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only filter/sort preferences, no state change
-        $search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
-        $level  = isset( $_GET['level'] ) ? sanitize_text_field( wp_unslash( $_GET['level'] ) ) : '';
-        $source = isset( $_GET['source'] ) ? sanitize_text_field( wp_unslash( $_GET['source'] ) ) : '';
-        $orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : 'created_at';
-        $order   = isset( $_GET['order'] ) ? sanitize_key( wp_unslash( $_GET['order'] ) ) : 'desc';
+        // The Logs tab uses the same parameter names, so read them only on this tab's own page.
+        $query  = self::is_requested_page( 'ignored' ) ? $_GET : [];
+        $search = isset( $query['s'] ) ? sanitize_text_field( wp_unslash( $query['s'] ) ) : '';
+        $level  = isset( $query['level'] ) ? sanitize_text_field( wp_unslash( $query['level'] ) ) : '';
+        $source = isset( $query['source'] ) ? sanitize_text_field( wp_unslash( $query['source'] ) ) : '';
+        $orderby = isset( $query['orderby'] ) ? sanitize_key( wp_unslash( $query['orderby'] ) ) : 'created_at';
+        $order   = isset( $query['order'] ) ? sanitize_key( wp_unslash( $query['order'] ) ) : 'desc';
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
         if ( ! in_array( $orderby, Likoton_Debug_Logs_Installer::get_ignored_sortable(), true ) ) {
@@ -461,20 +540,11 @@ class Likoton_Debug_Logs_Admin {
 
         $total = count( $rows );
         ?>
-        <div id="ldl-toast" class="ldl-toast" style="display:none;"></div>
-
-        <?php self::render_confirm_modal(); ?>
-
-        <div class="wrap">
-            <?php
-            self::render_header();
-            self::render_tabs( 'ignored' );
-            ?>
-
             <p class="description ldl-ignored-intro">
                 <?php esc_html_e( 'Logs identical to the records below (same level, source and message) are not saved to the database. Their repeats are only counted here. Delete a record to start saving such logs again.', 'likoton-debug-logs' ); ?>
             </p>
 
+            <div class="ldl-card"><div class="ldl-in">
             <form id="ldl-ignored-filters" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
                 <input type="hidden" name="page" value="likoton-debug-logs-ignored" />
                 <input type="hidden" name="orderby" id="ldl-ignored-orderby" value="<?php echo esc_attr( $orderby ); ?>" />
@@ -561,7 +631,7 @@ class Likoton_Debug_Logs_Admin {
                     </table>
                 </div>
             </div>
-        </div>
+            </div></div>
         <?php
     }
 
@@ -571,28 +641,30 @@ class Likoton_Debug_Logs_Admin {
         <div class="ldl-modal" id="ldl-confirm-modal" hidden>
             <div class="ldl-modal-backdrop" data-ldl-modal-close></div>
             <div class="ldl-modal-dialog" role="alertdialog" aria-modal="true" aria-labelledby="ldl-modal-title" aria-describedby="ldl-modal-message">
-                <div class="ldl-modal-icon" aria-hidden="true"><span class="dashicons dashicons-trash"></span></div>
-                <h2 class="ldl-modal-title" id="ldl-modal-title"><?php esc_html_e( 'Delete selected logs', 'likoton-debug-logs' ); ?></h2>
+                <h2 class="ldl-modal-heading">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg>
+                    <span id="ldl-modal-title"><?php esc_html_e( 'Delete selected logs', 'likoton-debug-logs' ); ?></span>
+                </h2>
                 <p class="ldl-modal-message" id="ldl-modal-message"><?php esc_html_e( 'Delete the selected logs? This cannot be undone.', 'likoton-debug-logs' ); ?></p>
                 <p class="ldl-modal-meta" id="ldl-modal-meta"></p>
                 <div class="ldl-modal-actions">
                     <button type="button" class="button" id="ldl-modal-cancel" data-ldl-modal-close><?php esc_html_e( 'Cancel', 'likoton-debug-logs' ); ?></button>
-                    <button type="button" class="button button-primary ldl-modal-danger" id="ldl-modal-confirm"><?php esc_html_e( 'Delete', 'likoton-debug-logs' ); ?></button>
+                    <button type="button" class="button ldl-danger" id="ldl-modal-confirm"><?php esc_html_e( 'Delete', 'likoton-debug-logs' ); ?></button>
                 </div>
             </div>
         </div>
         <?php
     }
 
-    /* Render Settings page */
-    public static function render_settings_page() {
+    /* Settings tab */
+    private static function render_settings_content() {
 
         $enabled_levels = get_option( 'likoton_debug_logs_enabled_levels', [] );
         $cron_disabled = defined('DISABLE_WP_CRON') && DISABLE_WP_CRON;
 
         if ( isset( $_POST['likoton_debug_logs_settings_action'] ) && check_admin_referer( 'likoton_debug_logs_save_settings' ) ) {
 
-            $dark_mode  = isset( $_POST['likoton_debug_logs_dark_mode'] ) ? 1 : 0;
+            $theme      = self::sanitize_theme( isset( $_POST['likoton_debug_logs_theme'] ) ? sanitize_key( wp_unslash( $_POST['likoton_debug_logs_theme'] ) ) : '' );
             $ignore_enabled = isset( $_POST['likoton_debug_logs_ignore_enabled'] ) ? 1 : 0;
             $language       = self::sanitize_language( isset( $_POST['likoton_debug_logs_language'] ) ? sanitize_text_field( wp_unslash( $_POST['likoton_debug_logs_language'] ) ) : '' );
             $capability = isset( $_POST['likoton_debug_logs_capability'] )
@@ -617,7 +689,7 @@ class Likoton_Debug_Logs_Admin {
                 : [];
 
             update_option( 'likoton_debug_logs_enabled_levels', $levels );
-            update_option( 'likoton_debug_logs_dark_mode', $dark_mode );
+            update_option( 'likoton_debug_logs_theme', $theme );
             update_option( 'likoton_debug_logs_ignore_enabled', $ignore_enabled );
             update_option( 'likoton_debug_logs_language', $language );
             update_option( 'likoton_debug_logs_capability', $capability );
@@ -627,7 +699,7 @@ class Likoton_Debug_Logs_Admin {
             $enabled_levels = $levels;
         }
 
-        $dark_mode      = (bool) get_option( 'likoton_debug_logs_dark_mode', 0 );
+        $theme          = Likoton_Debug_Logs_Assets::get_theme();
         $ignore_enabled = self::is_ignore_enabled();
         $language       = Likoton_Debug_Logs_Installer::get_selected_language();
         $capability     = get_option( 'likoton_debug_logs_capability', 'manage_options' );
@@ -636,56 +708,52 @@ class Likoton_Debug_Logs_Admin {
 
     ?>
 
-        <div id="ldl-toast" class="ldl-toast" style="display:none;">
-            ✔ <?php esc_html_e( 'Saved', 'likoton-debug-logs' ); ?>
-        </div>
-
-        <div class="wrap">
-            <?php
-            self::render_header();
-            self::render_tabs( 'settings' ); ?>
-
-            <form method="post" id="ldl-settings-form">
+        <form method="post" id="ldl-settings-form">
                 <?php wp_nonce_field( 'likoton_debug_logs_save_settings', 'likoton_debug_logs_nonce' ); ?>
                 <input type="hidden" name="likoton_debug_logs_settings_action" value="1" />
 
-                <table class="form-table">
-
-                    <!-- Dark mode toggle (WordPress 7 style) -->
-                    <tr>
-                        <th scope="row"><?php esc_html_e( 'Dark mode', 'likoton-debug-logs' ); ?></th>
-                        <td>
-                            <label class="components-form-toggle">
-                                <input type="checkbox"
-                                       class="components-form-toggle__input"
-                                       name="likoton_debug_logs_dark_mode"
-                                       id="likoton_debug_logs_dark_mode"
-                                       value="1"
-                                       <?php checked( $dark_mode ); ?> />
-                                <span class="components-form-toggle__track"></span>
-                                <span class="components-form-toggle__thumb"></span>
-                            </label>
-                        </td>
-                    </tr>
-
-                    <!-- Interface language -->
-                    <tr>
-                        <th scope="row"><label for="likoton_debug_logs_language"><?php esc_html_e( 'Language', 'likoton-debug-logs' ); ?></label></th>
-                        <td>
+                    <div class="ldl-card">
+                        <h3><?php esc_html_e( 'Basics', 'likoton-debug-logs' ); ?></h3>
+                        <div class="ldl-in">
+                        <div class="ldl-row">
+                            <div class="ldl-l"><span class="ldl-lt" id="ldl-theme-label"><?php esc_html_e( 'Panel theme', 'likoton-debug-logs' ); ?></span></div>
+                            <div class="ldl-c">
+                                <input type="hidden" name="likoton_debug_logs_theme" id="likoton_debug_logs_theme" value="<?php echo esc_attr( $theme ); ?>" />
+                                <div class="ldl-seg" role="radiogroup" aria-labelledby="ldl-theme-label">
+                                    <?php
+                                    $themes = [
+                                        'system' => __( 'System', 'likoton-debug-logs' ),
+                                        'light'  => __( 'Light', 'likoton-debug-logs' ),
+                                        'dark'   => __( 'Dark', 'likoton-debug-logs' ),
+                                    ];
+                                    foreach ( $themes as $value => $label ) :
+                                        ?>
+                                        <button type="button" role="radio" data-value="<?php echo esc_attr( $value ); ?>" aria-checked="<?php echo $theme === $value ? 'true' : 'false'; ?>" tabindex="<?php echo $theme === $value ? '0' : '-1'; ?>"><?php echo esc_html( $label ); ?></button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ldl-row">
+                            <div class="ldl-l"><label for="likoton_debug_logs_language"><?php esc_html_e( 'Language', 'likoton-debug-logs' ); ?></label></div>
+                            <div class="ldl-c">
                             <select name="likoton_debug_logs_language" id="likoton_debug_logs_language">
                                 <option value="" <?php selected( $language, '' ); ?>><?php esc_html_e( 'System default', 'likoton-debug-logs' ); ?></option>
                                 <?php foreach ( Likoton_Debug_Logs_Installer::get_available_languages() as $code => $name ) : ?>
                                     <option value="<?php echo esc_attr( $code ); ?>" <?php selected( $language, $code ); ?>><?php echo esc_html( $name ); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                        </td>
-                    </tr>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
 
-                    <!-- Log cleanup -->
-                    <tr>
-                        <th scope="row"><?php esc_html_e( 'Log retention', 'likoton-debug-logs' ); ?></th>
-                        <td>
-                            <select name="likoton_debug_logs_retention" <?php disabled( $cron_disabled ); ?>>
+                    <div class="ldl-card">
+                        <h3><?php esc_html_e( 'Recording', 'likoton-debug-logs' ); ?></h3>
+                        <div class="ldl-in">
+                        <div class="ldl-row">
+                            <div class="ldl-l"><label for="likoton_debug_logs_retention"><?php esc_html_e( 'Log retention', 'likoton-debug-logs' ); ?></label></div>
+                            <div class="ldl-c">
+                            <select name="likoton_debug_logs_retention" id="likoton_debug_logs_retention" <?php disabled( $cron_disabled ); ?>>
                                 <option value="30m" <?php selected( $retention, '30m' ); ?>><?php esc_html_e( '30 minutes', 'likoton-debug-logs' ); ?></option>
                                 <option value="1h" <?php selected( $retention, '1h' ); ?>><?php esc_html_e( '1 hour', 'likoton-debug-logs' ); ?></option>
                                 <option value="12h" <?php selected( $retention, '12h' ); ?>><?php esc_html_e( '12 hours', 'likoton-debug-logs' ); ?></option>
@@ -695,17 +763,15 @@ class Likoton_Debug_Logs_Admin {
                                 <option value="1m"  <?php selected( $retention, '1m' ); ?>><?php esc_html_e( '1 month', 'likoton-debug-logs' ); ?></option>
                             </select>
                             <?php if ( $cron_disabled ) : ?>
-                                <p class="description" style="color:#cc0000;">
+                                <p class="ldl-note ldl-note-error">
                                     <?php esc_html_e( 'WP-Cron is disabled. Log cleanup will not run automatically.', 'likoton-debug-logs' ); ?>
                                 </p>
                             <?php endif; ?>
-                        </td>
-                    </tr>
-
-                    <!-- Segmented Control -->
-                    <tr>
-                        <th scope="row"><?php esc_html_e( 'Log levels to record', 'likoton-debug-logs' ); ?></th>
-                        <td>
+                            </div>
+                        </div>
+                        <div class="ldl-row ldl-row-top">
+                            <div class="ldl-l"><span class="ldl-lt"><?php esc_html_e( 'Log levels to record', 'likoton-debug-logs' ); ?></span></div>
+                            <div class="ldl-c">
                             <div class="ldl-levels-control">
 
                                 <div class="ldl-levels-actions">
@@ -731,13 +797,11 @@ class Likoton_Debug_Logs_Admin {
                                     <?php endforeach; ?>
                                 </div>
                             </div>
-                        </td>
-                    </tr>
-
-                    <!-- Ignore selected records -->
-                    <tr>
-                        <th scope="row"><?php esc_html_e( 'Ignore selected records', 'likoton-debug-logs' ); ?></th>
-                        <td>
+                            </div>
+                        </div>
+                        <div class="ldl-row ldl-row-top">
+                            <div class="ldl-l"><label for="likoton_debug_logs_ignore_enabled"><?php esc_html_e( 'Ignore selected records', 'likoton-debug-logs' ); ?></label></div>
+                            <div class="ldl-c">
                             <label class="components-form-toggle">
                                 <input type="checkbox"
                                        class="components-form-toggle__input"
@@ -748,15 +812,13 @@ class Likoton_Debug_Logs_Admin {
                                 <span class="components-form-toggle__track"></span>
                                 <span class="components-form-toggle__thumb"></span>
                             </label>
-                            <p class="description"><?php esc_html_e( 'Adds an Ignore button to the logs and an Ignored tab. Logs identical to an ignored record (same level, source and message) are not saved to the database; only their occurrences are counted on the Ignored tab.', 'likoton-debug-logs' ); ?></p>
-                        </td>
-                    </tr>
-
-                    <!-- Duplicate log throttling -->
-                    <tr>
-                        <th scope="row"><?php esc_html_e( "Don't log identical errors more often than every:", 'likoton-debug-logs' ); ?></th>
-                        <td>
-                            <select name="likoton_debug_logs_dedup_interval">
+                            <p class="ldl-note"><?php esc_html_e( 'Adds an Ignore button to the logs and an Ignored tab. Logs identical to an ignored record (same level, source and message) are not saved to the database; only their occurrences are counted on the Ignored tab.', 'likoton-debug-logs' ); ?></p>
+                            </div>
+                        </div>
+                        <div class="ldl-row ldl-row-top">
+                            <div class="ldl-l"><label for="likoton_debug_logs_dedup_interval"><?php esc_html_e( "Don't log identical errors more often than every:", 'likoton-debug-logs' ); ?></label></div>
+                            <div class="ldl-c">
+                            <select name="likoton_debug_logs_dedup_interval" id="likoton_debug_logs_dedup_interval">
                                 <option value="0" <?php selected( $dedup_interval, 0 ); ?>><?php esc_html_e( 'No limit', 'likoton-debug-logs' ); ?></option>
                                 <option value="10" <?php selected( $dedup_interval, 10 ); ?>><?php esc_html_e( '10 seconds', 'likoton-debug-logs' ); ?></option>
                                 <option value="30" <?php selected( $dedup_interval, 30 ); ?>><?php esc_html_e( '30 seconds', 'likoton-debug-logs' ); ?></option>
@@ -765,14 +827,18 @@ class Likoton_Debug_Logs_Admin {
                                 <option value="1800" <?php selected( $dedup_interval, 1800 ); ?>><?php echo esc_html( _x( '30 minutes', 'dedup interval', 'likoton-debug-logs' ) ); ?></option>
                                 <option value="3600" <?php selected( $dedup_interval, 3600 ); ?>><?php echo esc_html( _x( '1 hour', 'dedup interval', 'likoton-debug-logs' ) ); ?></option>
                             </select>
-                            <p class="description"><?php esc_html_e( 'Skips writing a new log row when the same level, source and message was already logged within this time window.', 'likoton-debug-logs' ); ?></p>
-                        </td>
-                    </tr>
+                            <p class="ldl-note"><?php esc_html_e( 'Skips writing a new log row when the same level, source and message was already logged within this time window.', 'likoton-debug-logs' ); ?></p>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
 
-                    <!-- Capability -->
-                    <tr>
-                        <th scope="row"><?php esc_html_e( 'Capability', 'likoton-debug-logs' ); ?></th>
-                        <td>
+                    <div class="ldl-card">
+                        <h3><?php esc_html_e( 'Access', 'likoton-debug-logs' ); ?></h3>
+                        <div class="ldl-in">
+                        <div class="ldl-row ldl-row-top">
+                            <div class="ldl-l"><label for="likoton_debug_logs_capability"><?php esc_html_e( 'Capability', 'likoton-debug-logs' ); ?></label></div>
+                            <div class="ldl-c">
                             <select name="likoton_debug_logs_capability" id="likoton_debug_logs_capability">
                                 <option value="manage_options" <?php selected( $capability, 'manage_options' ); ?>>
                                     <?php esc_html_e( 'Administrator (full access)', 'likoton-debug-logs' ); ?>
@@ -784,73 +850,50 @@ class Likoton_Debug_Logs_Admin {
                                     <?php esc_html_e( 'Moderator (can list users)', 'likoton-debug-logs' ); ?>
                                 </option>
                             </select>
-                            <p class="description"><?php esc_html_e( 'Minimum capability required to view logs.', 'likoton-debug-logs' ); ?></p>
-                        </td>
-                    </tr>
+                            <p class="ldl-note"><?php esc_html_e( 'Minimum capability required to view logs.', 'likoton-debug-logs' ); ?></p>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
 
-                </table>
-
-            </form>
-        </div>
+        </form>
         <?php
     }
 
-    public static function render_donation_page() {
+    /* Donation tab */
+    private static function render_donation_content() {
     ?>
-    <div class="wrap">
-        <?php
-        self::render_header();
-        self::render_tabs( 'donation' ); ?>
-
         <p class="ldl-donation"><?php esc_html_e( 'If you like what I do, please consider a small donation to support further development.', 'likoton-debug-logs' ); ?></p>
 
         <div class="ldl-donation-box">
-            <a href="https://buycoffee.to/likoton" target="_blank">
+            <a href="https://buycoffee.to/likoton" target="_blank" rel="noopener noreferrer">
                 <img src="<?php echo esc_url( LIKOTON_DEBUG_LOGS_PLUGIN_URL . 'images/buycoffee.png' ); ?>" alt="Buy me a coffee" />
             </a>
-            <a href="https://revolut.me/piotr7c5k" target="_blank">
+            <a href="https://revolut.me/piotr7c5k" target="_blank" rel="noopener noreferrer">
                 <img src="<?php echo esc_url( LIKOTON_DEBUG_LOGS_PLUGIN_URL . 'images/revolut.png' ); ?>" alt="Buy me a coffee" />
             </a>
         </div>
         <p class="ldl-donation"><?php esc_html_e( 'Thank you!', 'likoton-debug-logs' ); ?></p>
-    </div>
     <?php
     }
 
     /* Render tabs navigation */
-    private static function render_tabs( $active = 'logs' ) {
-        $show_ignored = self::is_ignore_enabled();
+    private static function render_tabs( $tabs, $active ) {
         ?>
-        <nav class="health-check-tabs-wrapper hide-if-no-js tab-count-<?php echo $show_ignored ? 4 : 3; ?>"
-             aria-label="<?php esc_attr_e( 'Bookmark menu', 'likoton-debug-logs' ); ?>">
-
-            <a href="<?php echo esc_url( admin_url( 'admin.php?page=likoton-debug-logs-logs' ) ); ?>"
-               class="health-check-tab <?php echo $active === 'logs' ? 'active' : ''; ?>"
-               <?php echo $active === 'logs' ? 'aria-current="page"' : ''; ?>>
-                <?php esc_html_e( 'Logs', 'likoton-debug-logs' ); ?>
-            </a>
-
-            <?php if ( $show_ignored ) : ?>
-            <a href="<?php echo esc_url( admin_url( 'admin.php?page=likoton-debug-logs-ignored' ) ); ?>"
-               class="health-check-tab <?php echo $active === 'ignored' ? 'active' : ''; ?>"
-               <?php echo $active === 'ignored' ? 'aria-current="page"' : ''; ?>>
-                <?php esc_html_e( 'Ignored', 'likoton-debug-logs' ); ?>
-            </a>
-            <?php endif; ?>
-
-            <a href="<?php echo esc_url( admin_url( 'admin.php?page=likoton-debug-logs-settings' ) ); ?>"
-               class="health-check-tab <?php echo $active === 'settings' ? 'active' : ''; ?>"
-               <?php echo $active === 'settings' ? 'aria-current="page"' : ''; ?>>
-                <?php esc_html_e( 'Settings', 'likoton-debug-logs' ); ?>
-            </a>
-
-            <a href="<?php echo esc_url( admin_url( 'admin.php?page=likoton-debug-logs-donation' ) ); ?>"
-               class="health-check-tab <?php echo $active === 'donation' ? 'active' : ''; ?>"
-               <?php echo $active === 'donation' ? 'aria-current="page"' : ''; ?>>
-                <?php esc_html_e( 'Donation', 'likoton-debug-logs' ); ?>
-            </a>
-
-        </nav>
+        <div class="ldl-tabswrap" id="ldl-tw">
+            <nav class="health-check-tabs-wrapper ldl-tabs" id="ldl-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Bookmark menu', 'likoton-debug-logs' ); ?>">
+                <?php foreach ( $tabs as $slug => $title ) : ?>
+                    <a class="health-check-tab ldl-tab<?php echo $slug === $active ? ' active' : ''; ?>" role="tab"
+                        id="ldl-tab-<?php echo esc_attr( $slug ); ?>"
+                        data-tab="<?php echo esc_attr( $slug ); ?>"
+                        href="<?php echo esc_url( admin_url( 'admin.php?page=likoton-debug-logs-' . $slug ) ); ?>"
+                        aria-controls="ldl-panel-<?php echo esc_attr( $slug ); ?>"
+                        aria-selected="<?php echo $slug === $active ? 'true' : 'false'; ?>"
+                        <?php echo $slug === $active ? 'aria-current="page"' : ''; ?>
+                        tabindex="<?php echo $slug === $active ? '0' : '-1'; ?>"><?php echo esc_html( $title ); ?></a>
+                <?php endforeach; ?>
+            </nav>
+        </div>
         <?php
     }
 
@@ -1021,8 +1064,11 @@ class Likoton_Debug_Logs_Admin {
         $filter_keys = [ 's', 'level', 'source', 'last', 'date_from', 'date_to' ];
         $user_id     = get_current_user_id();
 
+        // Every tab is rendered on every screen, so the query string belongs to this list only on its own page.
+        $own_request = self::is_requested_page( 'logs' );
+
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only presence check, no state change
-        $has_explicit_filters = (bool) array_filter( $filter_keys, function( $key ) {
+        $has_explicit_filters = $own_request && (bool) array_filter( $filter_keys, function( $key ) {
             return isset( $_GET[ $key ] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         } );
 
@@ -1095,7 +1141,9 @@ class Likoton_Debug_Logs_Admin {
             $date_to = $today_local;
         }
 
-        [ $orderby, $order ] = self::get_sort_args( $remembered_orderby, $remembered_order );
+        [ $orderby, $order ] = $own_request
+            ? self::get_sort_args( $remembered_orderby, $remembered_order )
+            : [ $remembered_orderby, strtoupper( $remembered_order ) ];
 
         $logs = Likoton_Debug_Logs_Installer::get_logs( [
             'search'    => $search,
@@ -1115,6 +1163,7 @@ class Likoton_Debug_Logs_Admin {
             <input type="hidden" name="orderby" id="ldl-orderby" value="<?php echo esc_attr( $orderby ); ?>" />
             <input type="hidden" name="order" id="ldl-order" value="<?php echo esc_attr( strtolower( $order ) ); ?>" />
 
+            <div class="ldl-card"><div class="ldl-in">
             <div class="ldl-filters">
 
                 <div class="ldl-search-wrapper">
@@ -1260,6 +1309,7 @@ class Likoton_Debug_Logs_Admin {
                 </table>
             </div>
             </div>
+            </div></div>
         </form>
 
         <div class="ldl-actions">

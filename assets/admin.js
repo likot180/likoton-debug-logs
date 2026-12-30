@@ -340,40 +340,97 @@
 
         const $settingsForm = $('#ldl-settings-form');
 
+        // Set when a setting that the Logs tab depends on was saved: the table is reloaded on return.
+        let logsOutdated = false;
+
         if ($settingsForm.length) {
 
-            function saveSettings(callback) {
+            const $save = $('#ldl-save');
+            const uiStrings = (window.likotonDebugLogsData && likotonDebugLogsData.i18n) || {};
+            let saveSeq = 0;
+            let reloadWanted = false;
+
+            const saveStatus = function (kind) {
+                $save.toggleClass('is-busy', kind === 'busy').toggleClass('is-error', kind === 'err');
+                $('#ldl-retry').prop('hidden', kind !== 'err');
+                $('#ldl-save-text')
+                    .prop('hidden', kind === 'err')
+                    .text(kind === 'busy' ? (uiStrings.saving || 'Saving…') : (uiStrings.saved || 'Saved') + ' ✓');
+            };
+
+            const saveSettings = function () {
+                const seq = ++saveSeq;
                 const data = $settingsForm.serializeArray();
                 data.push({ name: 'action', value: 'likoton_debug_logs_save_settings' });
-                $.post(ajaxUrl, data, function () {
-                    if (!pageIsAlive) return;
-                    if (typeof callback === 'function') callback();
+                logsOutdated = true;
+                saveStatus('busy');
+                $.post(ajaxUrl, data).done(function (response) {
+                    if (!pageIsAlive || seq !== saveSeq) return;
+                    if (!response || !response.success) {
+                        saveStatus('err');
+                        return;
+                    }
+                    saveStatus('ok');
+                    if (reloadWanted) {
+                        location.reload();
+                    }
+                }).fail(function () {
+                    if (pageIsAlive && seq === saveSeq) saveStatus('err');
                 });
+            };
+
+            saveStatus('ok');
+            $('#ldl-retry').on('click', saveSettings);
+
+            $settingsForm.on('submit', function (e) {
+                e.preventDefault();
+            });
+
+            // Panel theme: applied at once; "system" follows the operating system, also when it changes later.
+            const systemDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+            const $themes = $settingsForm.find('.ldl-seg button');
+
+            const applyTheme = function () {
+                const theme = $('#likoton_debug_logs_theme').val();
+                document.documentElement.classList.toggle('ldl-is-dark',
+                    theme === 'dark' || (theme === 'system' && !!systemDark && systemDark.matches));
+            };
+
+            const chooseTheme = function (button) {
+                $themes.each(function () {
+                    $(this).attr({ 'aria-checked': this === button ? 'true' : 'false', tabindex: this === button ? '0' : '-1' });
+                });
+                $('#likoton_debug_logs_theme').val($(button).data('value'));
+                applyTheme();
+                saveSettings();
+            };
+
+            $themes.on('click', function () {
+                chooseTheme(this);
+            });
+
+            $themes.on('keydown', function (e) {
+                const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                if (!step) return;
+                e.preventDefault();
+                const next = $themes[($themes.index(this) + step + $themes.length) % $themes.length];
+                next.focus();
+                chooseTheme(next);
+            });
+
+            if (systemDark && systemDark.addEventListener) {
+                systemDark.addEventListener('change', applyTheme);
             }
 
-            $settingsForm.on('change', '#likoton_debug_logs_capability', function () {
-                saveSettings(showToast);
+            $settingsForm.on('change', 'select, #likoton_debug_logs_ignore_enabled', function () {
+                // "Ignore selected records" adds/removes a tab and the language changes every text.
+                if (this.id === 'likoton_debug_logs_ignore_enabled' || this.id === 'likoton_debug_logs_language') {
+                    reloadWanted = true;
+                }
+                saveSettings();
             });
 
-            $settingsForm.on('change', 'select[name="likoton_debug_logs_retention"]:not([disabled])', function () {
-                saveSettings(showToast);
-            });
-
-            $settingsForm.on('change', 'select[name="likoton_debug_logs_dedup_interval"]', function () {
-                saveSettings(showToast);
-            });
-
-            // Dark mode swaps the stylesheet and "Ignore selected records" adds/removes a menu tab, so reload.
-            // Language changes every text on the page, so it needs a reload as well.
-            $settingsForm.on('change', '#likoton_debug_logs_dark_mode, #likoton_debug_logs_ignore_enabled, #likoton_debug_logs_language', function () {
-                saveSettings(function () {
-                    location.reload();
-                });
-            });
-
-            $(document).on('change', '.ldl-segment input', function () {
-                saveSettings(showToast);
-            });
+            $(document).on('change', '.ldl-segment input', saveSettings);
 
             $(document).on('click', '.ldl-select-all', function () {
                 $('.ldl-segment input').prop('checked', true).trigger('change');
@@ -725,6 +782,11 @@
                 });
             };
 
+            // Records ignored on the Logs tab show up when this tab is opened.
+            $(document).on('ldl:tab', function (e, slug) {
+                if (slug === 'ignored') reloadIgnored(true);
+            });
+
             // Delegated: initClearSearch() rebinds the search input's own handlers after every AJAX call.
             $(document).on('input', '#ldl-ignored-filters input[type="search"]', function () {
                 clearTimeout(ignTimer);
@@ -799,8 +861,12 @@
         }
 
         function initClearSearch() {
-            const $wrapper = $('.ldl-search-wrapper');
-            if (!$wrapper.length) return;
+            $('.ldl-search-wrapper').each(function () {
+                bindClearSearch($(this));
+            });
+        }
+
+        function bindClearSearch($wrapper) {
             const $input = $wrapper.find('input[type="search"]');
             const $clear = $wrapper.find('.ldl-clear-search');
             $input.off('input');
@@ -824,6 +890,134 @@
             applySortIndicator();
             updateSelectionUI();
         });
+
+        // ---- Tabs: switched in the browser, the address follows the active tab. ----
+
+        const $tabs = $('.ldl-tab');
+        const nav = document.getElementById('ldl-tabs');
+
+        function tabFades() {
+            if (!nav) return;
+            const max = nav.scrollWidth - nav.clientWidth;
+            $('#ldl-tw')
+                .toggleClass('fade-l', nav.scrollLeft > 2)
+                .toggleClass('fade-r', max > 2 && nav.scrollLeft < max - 2);
+        }
+
+        // Level filter options follow the levels enabled in the settings.
+        function syncLevelFilter() {
+            const $select = $filters.find('select[name="level"]');
+            const $boxes = $('.ldl-segment input');
+            if (!$select.length || !$boxes.length) return;
+            const previous = $select.val();
+            $select.children('option[value!=""]').remove();
+            $boxes.filter(':checked').each(function () {
+                $('<option></option>').val(this.value).text($(this).next('span').text()).appendTo($select);
+            });
+            $select.val(previous);
+            if ($select.val() === null) $select.val('');
+        }
+
+        function activateTab(tab, focus) {
+            const slug = tab.getAttribute('data-tab');
+
+            $tabs.each(function () {
+                const on = this === tab;
+                $(this).toggleClass('active', on).attr({ 'aria-selected': on ? 'true' : 'false', tabindex: on ? '0' : '-1' });
+                if (on) {
+                    this.setAttribute('aria-current', 'page');
+                } else {
+                    this.removeAttribute('aria-current');
+                }
+            });
+
+            $('.ldl-pane').each(function () {
+                this.hidden = this.getAttribute('data-tab') !== slug;
+            });
+
+            $('#ldl-save').prop('hidden', slug !== 'settings');
+
+            // Keep the address and the highlighted admin submenu item in step with the tab.
+            // Relative address: the site URL may use another host name than the one in the address bar.
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', window.location.pathname + '?page=likoton-debug-logs-' + slug);
+            }
+            const $items = $('#toplevel_page_likoton-debug-logs-logs .wp-submenu li');
+            const $current = $items.find('a[href$="page=likoton-debug-logs-' + slug + '"]');
+            if ($current.length) {
+                $items.removeClass('current').children('a').removeClass('current').removeAttr('aria-current');
+                $current.addClass('current').attr('aria-current', 'page').parent().addClass('current');
+            }
+
+            if (focus) {
+                tab.focus({ preventScroll: true });
+            }
+
+            // Scroll the tab bar horizontally only.
+            const left = Math.max(0, tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2);
+            if (nav.scrollTo) {
+                nav.scrollTo({ left: left, behavior: 'smooth' });
+            } else {
+                nav.scrollLeft = left;
+            }
+            setTimeout(tabFades, 300);
+
+            if (slug === 'logs' && $filters.length) {
+                if (logsOutdated) {
+                    logsOutdated = false;
+                    syncLevelFilter();
+                    reloadTable();
+                } else if (!selectedBoxes().length) {
+                    reloadTable();
+                }
+            }
+            $(document).trigger('ldl:tab', [slug]);
+        }
+
+        $tabs.on('click', function (e) {
+            // Let modified clicks open the tab in a new window.
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            activateTab(this, false);
+        });
+
+        $tabs.on('keydown', function (e) {
+            const i = $tabs.index(this);
+            let n = -1;
+            if (e.key === 'ArrowRight') n = (i + 1) % $tabs.length;
+            else if (e.key === 'ArrowLeft') n = (i - 1 + $tabs.length) % $tabs.length;
+            else if (e.key === 'Home') n = 0;
+            else if (e.key === 'End') n = $tabs.length - 1;
+            else if (e.key === ' ') n = i;
+            if (n < 0) return;
+            e.preventDefault();
+            activateTab($tabs[n], true);
+        });
+
+        // The plugin's entries in the left admin menu switch tabs too, without reloading the page.
+        $('#toplevel_page_likoton-debug-logs-logs').on('click', 'a[href*="page=likoton-debug-logs-"]', function (e) {
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            const match = this.getAttribute('href').match(/page=likoton-debug-logs-([a-z]+)$/);
+            const tab = match && document.getElementById('ldl-tab-' + match[1]);
+            if (!tab) return;
+            e.preventDefault();
+            activateTab(tab, false);
+        });
+
+        if (nav) {
+            nav.addEventListener('scroll', tabFades);
+            window.addEventListener('resize', tabFades);
+            // A vertical wheel over the tab bar scrolls it sideways.
+            nav.addEventListener('wheel', function (e) {
+                const max = nav.scrollWidth - nav.clientWidth;
+                if (max <= 0 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+                if ((e.deltaY < 0 && nav.scrollLeft <= 0) || (e.deltaY > 0 && nav.scrollLeft >= max)) return;
+                e.preventDefault();
+                nav.scrollLeft += e.deltaY;
+            }, { passive: false });
+            $('#ldl-save').prop('hidden', $tabs.filter('.active').data('tab') !== 'settings');
+            tabFades();
+        }
 
         const $wrapper = $('.ldl-logs-wrapper');
 
@@ -937,7 +1131,8 @@
 
         function autoRefreshIfAtBottom() {
             const wrapper = document.querySelector('.ldl-logs-wrapper');
-            if (!wrapper) return;
+            // Hidden tab: nothing to refresh.
+            if (!wrapper || !wrapper.offsetParent) return;
             // Don't swap the table out from under the user while rows are selected.
             if (selectedBoxes().length) return;
             const scrollBottom = wrapper.scrollHeight - wrapper.scrollTop - wrapper.clientHeight;

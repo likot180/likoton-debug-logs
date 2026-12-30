@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: LiKoToN Debug Logs 2.1.0\n"
+"Project-Id-Version: LiKoToN Debug Logs 2.2.0\n"
 "POT-Creation-Date: \n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
@@ -313,3 +313,30 @@ msgstr "Cancelar"
 
 msgid "Delete"
 msgstr "Eliminar"
+
+msgid "Saving…"
+msgstr "Guardando…"
+
+msgid "Error – retry"
+msgstr "Error – reintentar"
+
+msgid "Basics"
+msgstr "Básico"
+
+msgid "Recording"
+msgstr "Registro"
+
+msgid "Access"
+msgstr "Acceso"
+
+msgid "Panel theme"
+msgstr "Tema del panel"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "Light"
+msgstr "Claro"
+
+msgid "Dark"
+msgstr "Oscuro"

@@ -1,76 +1,445 @@
-/* WordPress 7 Toggle */
+/* Settings screen in the style of TopJump (light theme; the dark one lives in admin-dark.css). */
 
-.components-form-toggle {
-    position: relative;
+.ldl-app {
+    --ldl-card: #fff;
+    --ldl-bg: #f0f0f1;
+    --ldl-text: #1d2327;
+    --ldl-muted: #646970;
+    --ldl-border: #c3c4c7;
+    --ldl-accent: #4f94d4;
+    --ldl-fill: #2271b1;
+    --ldl-soft: #f6f7f7;
+    --ldl-hover: #f0f0f1;
+    --ldl-ok: #00a32a;
+    --ldl-err: #d63638;
+    color: var(--ldl-text);
+}
+
+.ldl-app *,
+.ldl-app *::before,
+.ldl-app *::after {
+    box-sizing: border-box;
+}
+
+.ldl-pane[hidden] {
+    display: none;
+}
+
+/* One blue for everything on these screens: core controls read the admin theme variables. */
+body.ldl-page #wpbody {
+    --wp-admin-theme-color: #4f94d4;
+    --wp-admin-theme-color--rgb: 79, 148, 212;
+    --wp-admin-theme-color-darker-10: #2271b1;
+    --wp-admin-theme-color-darker-20: #135e96;
+}
+
+/* ---------- header ---------- */
+.ldl-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 8px 0 14px;
+}
+
+.ldl-app .ldl-head h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    font-size: 23px;
+    font-weight: 500;
+    color: var(--ldl-text);
+}
+
+.ldl-head h1 .dashicons {
+    width: 30px;
+    height: 30px;
+    font-size: 30px;
+    color: var(--ldl-accent);
+}
+
+.ldl-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ldl-save {
     display: inline-flex;
     align-items: center;
+    gap: 6px;
+    min-width: 118px;
+    padding: 3px 12px;
+    border: 1px solid var(--ldl-border);
+    border-radius: 12px;
+    background: var(--ldl-soft);
+    font-size: 12px;
+}
+
+.ldl-save[hidden],
+.ldl-save [hidden] {
+    display: none;
+}
+
+.ldl-save i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ldl-ok);
+}
+
+.ldl-save.is-busy i {
+    background: #dba617;
+    animation: ldl-pulse 0.6s infinite alternate;
+}
+
+.ldl-save.is-error i {
+    background: var(--ldl-err);
+}
+
+@keyframes ldl-pulse {
+    to { opacity: 0.3; }
+}
+
+.ldl-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ldl-accent);
+    font: inherit;
     cursor: pointer;
 }
 
-.components-form-toggle__input {
+.ldl-retry {
+    color: var(--ldl-err);
+}
+
+/* ---------- tabs: one row, horizontal scroll without scrollbars, edge fades ---------- */
+.ldl-tabswrap {
+    position: relative;
+    margin: 0 0 14px;
+}
+
+.ldl-tabs.health-check-tabs-wrapper {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin: 0;
+    border: 0;
+    box-shadow: inset 0 -1px 0 var(--ldl-border);
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+}
+
+.ldl-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.ldl-app .health-check-tab {
+    flex: none;
+    margin: 0;
+    padding: 9px 16px;
+    border-radius: 3px 3px 0 0;
+    border-bottom: 3px solid transparent;
+    color: var(--ldl-muted);
+    font-weight: 500;
+    line-height: 1.5;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: none;
+}
+
+.ldl-app .health-check-tab:hover {
+    color: var(--ldl-text);
+}
+
+.ldl-app .health-check-tab.active {
+    border-bottom-color: var(--ldl-accent);
+    color: var(--ldl-text);
+    font-weight: 600;
+}
+
+.ldl-app .health-check-tab:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+
+.ldl-app .health-check-tab:focus-visible {
+    outline: 2px solid var(--ldl-accent);
+    outline-offset: -2px;
+    box-shadow: none;
+}
+
+.ldl-tabswrap::before,
+.ldl-tabswrap::after {
+    content: "";
     position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    width: 32px;
     opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+}
+
+.ldl-tabswrap::before {
+    left: 0;
+    background: linear-gradient(90deg, var(--ldl-bg), transparent);
+}
+
+.ldl-tabswrap::after {
+    right: 0;
+    background: linear-gradient(270deg, var(--ldl-bg), transparent);
+}
+
+.ldl-tabswrap.fade-l::before,
+.ldl-tabswrap.fade-r::after {
+    opacity: 1;
+}
+
+/* ---------- cards and rows ---------- */
+.ldl-card {
+    margin-bottom: 12px;
+    border: 1px solid var(--ldl-border);
+    border-radius: 6px;
+    background: var(--ldl-card);
+}
+
+.ldl-app .ldl-card h3 {
+    margin: 0;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--ldl-border);
+    font-size: 14px;
+    color: var(--ldl-text);
+}
+
+.ldl-in {
+    padding: 6px 14px 10px;
+}
+
+.ldl-row {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ldl-soft);
+}
+
+.ldl-row:last-child {
+    border-bottom: 0;
+}
+
+.ldl-row-top {
+    align-items: start;
+}
+
+.ldl-l label,
+.ldl-l .ldl-lt {
+    font-weight: 600;
+}
+
+.ldl-note {
+    margin: 6px 0 0;
+    max-width: 720px;
+    color: var(--ldl-muted);
+    font-size: 12px;
+}
+
+.ldl-note-error {
+    color: var(--ldl-err);
+}
+
+/* ---------- controls ---------- */
+.ldl-app select:hover,
+.ldl-app select:active,
+.ldl-app select:focus {
+    color: var(--ldl-text);
+    background-color: var(--ldl-card);
+}
+
+.ldl-app select:hover {
+    border-color: var(--ldl-accent);
+}
+
+.ldl-app select option:checked {
+    background-color: var(--ldl-fill);
+    color: #fff;
+}
+
+.ldl-app input[type="checkbox"]:not(.components-form-toggle__input):checked {
+    background: var(--ldl-accent);
+    border-color: var(--ldl-accent);
+}
+
+.ldl-app input[type="checkbox"]:not(.components-form-toggle__input):indeterminate {
+    border-color: var(--ldl-accent);
+}
+
+.ldl-app input[type="checkbox"]:not(.components-form-toggle__input):focus {
+    border-color: var(--ldl-accent);
+    box-shadow: 0 0 0 1px var(--ldl-accent);
+}
+
+/* Unavailable controls are clearly faded. */
+.ldl-app :is(input, select, button):disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.ldl-app .button.button-primary {
+    border-color: var(--ldl-fill);
+    background: var(--ldl-fill);
+    color: #fff;
+}
+
+.ldl-app .button.button-primary:hover {
+    border-color: #135e96;
+    background: #135e96;
+    color: #fff;
+}
+
+.ldl-app .button:not(.button-primary):not(.ldl-danger) {
+    border-color: var(--ldl-accent);
+    color: var(--ldl-fill);
+}
+
+/* Segmented control (theme picker) */
+.ldl-seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    overflow: hidden;
+    border: 1px solid var(--ldl-border);
+    border-radius: 4px;
+    background: var(--ldl-card);
+}
+
+.ldl-seg button {
+    padding: 4px 12px;
+    border: 0;
+    border-inline-end: 1px solid var(--ldl-border);
+    background: transparent;
+    color: var(--ldl-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ldl-seg button:last-child {
+    border-inline-end: 0;
+}
+
+.ldl-seg button[aria-checked="true"] {
+    background: var(--ldl-fill);
+    color: #fff;
+}
+
+.ldl-seg button:focus-visible {
+    outline: 2px solid var(--ldl-accent);
+    outline-offset: -2px;
+}
+
+.ldl-app input[type="text"],
+.ldl-app input[type="search"],
+.ldl-app select {
+    min-height: 30px;
+    border: 1px solid var(--ldl-border);
+    border-radius: 3px;
+    background-color: var(--ldl-card);
+    color: var(--ldl-text);
+}
+
+/* WordPress 7 style toggle: fixed 36x18 box, thumb centred vertically */
+.ldl-app .components-form-toggle {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: 36px;
+    height: 18px;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.ldl-app .components-form-toggle__input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.ldl-app .components-form-toggle__track {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #8c8f94;
+    transition: background 0.2s ease;
     pointer-events: none;
 }
 
-.components-form-toggle__track {
-    width: 36px;
-    height: 18px;
-    background: #8c8f94;
-    border-radius: 999px;
-    transition: background 0.2s ease;
-    position: relative;
-}
-
-.components-form-toggle__thumb {
+.ldl-app .components-form-toggle__thumb {
+    position: absolute;
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    left: 2px;
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
     width: 14px;
     height: 14px;
-    background: #fff;
     border-radius: 50%;
-    position: absolute;
-    top: 2px;
-    left: 2px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    transform: translate(0, -50%);
     transition: transform 0.2s ease;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    pointer-events: none;
 }
 
-.components-form-toggle__input:checked + .components-form-toggle__track {
-    background: #2271b1;
+.ldl-app .components-form-toggle__input:checked + .components-form-toggle__track {
+    background: var(--ldl-accent);
 }
 
-.components-form-toggle__input:checked + .components-form-toggle__track + .components-form-toggle__thumb {
-    transform: translateX(18px);
+.ldl-app .components-form-toggle__input:checked + .components-form-toggle__track + .components-form-toggle__thumb {
+    transform: translate(18px, -50%);
 }
 
-/* Light mode select fixes */
-
-.ldl-filters select,
-.ldl-filters input[type="search"] {
-    min-width: 160px;
-    padding: 4px 6px;
-	border: 1px solid #ccc;
-    border-radius: 2px;
+.ldl-app .components-form-toggle__input:focus-visible + .components-form-toggle__track {
+    outline: 2px solid var(--ldl-accent);
+    outline-offset: 2px;
 }
 
 .ldl-filters {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
-    margin: 12px 0;
-    padding-top: 20px;
+    margin: 6px 0 12px;
     max-width: 720px;
-	justify-content: space-between;
 }
 
 .ldl-filters input[type="search"],
 .ldl-filters select {
-	flex: 1 1 auto;
-	width: 140px;
+    flex: 1 1 auto;
+    width: 140px;
+    min-width: 140px;
     height: 32px;
-    line-height: 32px;
-    padding: 0 8px;
-    box-sizing: border-box;
+    line-height: 30px;
 }
 
 /* Date range filter */
@@ -99,10 +468,8 @@
 .ldl-date-input {
     height: 32px;
     padding: 0 30px 0 8px;
-    border: 1px solid #ccc;
-    border-radius: 2px;
+    border-radius: 3px;
     box-sizing: border-box;
-    background-color: #fff !important;
     cursor: pointer;
     width: 120px;
     caret-color: transparent;
@@ -110,7 +477,7 @@
 }
 
 input.ldl-date-input:focus {
-    border-color: #ccc !important;
+    border-color: var(--ldl-border) !important;
     box-shadow: none !important;
     outline: none !important;
 }
@@ -149,8 +516,8 @@ input.ldl-date-input.is-active {
     top: 100%;
     left: 0;
     margin-top: 4px;
-    background: #fff;
-    border: 1px solid #ccc;
+    background: var(--ldl-card);
+    border: 1px solid var(--ldl-border);
     border-radius: 4px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     padding: 10px;
@@ -181,12 +548,12 @@ input.ldl-date-input.is-active {
     font-size: 16px;
     line-height: 1;
     padding: 2px 8px;
-    color: #333;
+    color: var(--ldl-text);
     border-radius: 2px;
 }
 
 .ldl-datepicker-nav:hover {
-    background: #f0f0f1;
+    background: var(--ldl-hover);
 }
 
 .ldl-datepicker-weekdays,
@@ -215,7 +582,7 @@ input.ldl-date-input.is-active {
 }
 
 .ldl-datepicker-day:hover:not(:disabled) {
-    background: #f0f0f1;
+    background: var(--ldl-hover);
 }
 
 .ldl-datepicker-day.is-empty {
@@ -241,7 +608,7 @@ input.ldl-date-input.is-active {
     justify-content: space-between;
     margin-top: 8px;
     padding-top: 8px;
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--ldl-border);
 }
 
 .ldl-datepicker-footer button {
@@ -352,101 +719,57 @@ input.ldl-date-input.is-active {
 
 .ldl-modal-dialog {
     position: relative;
-    width: 100%;
-    max-width: 420px;
-    box-sizing: border-box;
-    padding: 28px 24px 20px;
-    text-align: center;
-    background: #fff;
-    color: #3c434a;
-    border-radius: 10px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-    animation: ldl-modal-in 0.15s ease-out;
+    width: min(440px, 100%);
+    padding: 18px 20px;
+    border: 1px solid var(--ldl-border);
+    border-radius: 8px;
+    background: var(--ldl-card);
+    color: var(--ldl-text);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
-@keyframes ldl-modal-in {
-    from {
-        opacity: 0;
-        transform: translateY(8px) scale(0.97);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .ldl-modal-dialog {
-        animation: none;
-    }
-}
-
-.ldl-modal-icon {
+.ldl-app .ldl-modal-heading {
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 52px;
-    height: 52px;
-    margin: 0 auto 14px;
-    border-radius: 50%;
-    background: #fcf0f1;
-    color: #d63638;
-}
-
-.ldl-modal-icon .dashicons {
-    width: 26px;
-    height: 26px;
-    font-size: 26px;
-}
-
-.ldl-modal-title {
+    gap: 8px;
     margin: 0 0 8px;
-    padding: 0;
-    font-size: 18px;
-    line-height: 1.3;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ldl-text);
 }
 
-.ldl-modal-message {
+.ldl-modal-heading svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: #dba617;
+}
+
+.ldl-modal-message,
+.ldl-modal-meta {
     margin: 0 0 6px;
-    font-size: 14px;
-    line-height: 1.5;
 }
 
 .ldl-modal-meta {
-    margin: 0 0 20px;
+    color: var(--ldl-muted);
     font-size: 12px;
-    color: #787c82;
 }
 
 .ldl-modal-meta:empty {
     display: none;
 }
 
-.ldl-modal-message:has(+ .ldl-modal-meta:empty) {
-    margin-bottom: 20px;
-}
-
 .ldl-modal-actions {
     display: flex;
-    justify-content: center;
-    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
 }
 
-.ldl-modal-actions .button {
-    min-width: 96px;
-    min-height: 34px;
-}
-
-.ldl-modal .ldl-modal-danger {
-    background: #d63638;
-    border-color: #b32d2e;
-    color: #fff;
-}
-
-.ldl-modal .ldl-modal-danger:hover,
-.ldl-modal .ldl-modal-danger:focus {
-    background: #b32d2e;
-    border-color: #8a2424;
+.ldl-app .button.ldl-danger {
+    border-color: var(--ldl-err);
+    background: var(--ldl-err);
     color: #fff;
 }
 
@@ -491,13 +814,13 @@ input.ldl-date-input.is-active {
     border: 0;
     border-radius: 4px;
     box-shadow: none;
-    color: #50575e;
+    color: var(--ldl-text);
     line-height: 1;
     cursor: pointer;
 }
 
 .ldl-bulk-action:hover:not(:disabled) {
-    color: var(--wp-admin-theme-color, #2271b1);
+    color: var(--ldl-accent);
 }
 
 .ldl-bulk-action:focus-visible {
@@ -506,7 +829,7 @@ input.ldl-date-input.is-active {
 }
 
 .ldl-bulk-action:disabled {
-    color: #a7aaad;
+    color: var(--ldl-muted);
     cursor: not-allowed;
 }
 
@@ -529,7 +852,7 @@ input.ldl-date-input.is-active {
 
 .ldl-ignored-wrapper {
     overflow-x: auto;
-    border: 1px solid #ddd;
+    border: 1px solid var(--ldl-border);
     border-radius: 4px;
 }
 
@@ -576,7 +899,7 @@ input.ldl-date-input.is-active {
 
 .ldl-toolbar-info {
     font-size: 13px;
-    color: #50575e;
+    color: var(--ldl-muted);
 }
 
 .ldl-logs .column-cb {
@@ -600,7 +923,7 @@ input.ldl-date-input.is-active {
     overflow-y: auto;
     overflow-x: auto;
     position: relative;
-    border: 1px solid #ddd;
+    border: 1px solid var(--ldl-border);
     border-radius: 4px;
 }
 
@@ -646,7 +969,7 @@ input.ldl-date-input.is-active {
 /* Highlight sorted column */
 #ldl-logs-table th.sorted-column,
 #ldl-ignored-table th.sorted-column {
-    background-color: #eaf3ff;
+    background-color: var(--ldl-soft);
 }
 
 /* Ascending arrow */
@@ -698,8 +1021,8 @@ input.ldl-date-input.is-active {
     display: flex;
     flex-direction: row;
     align-items: stretch;
-    gap: 10px;
-    margin-top: 15px;
+    gap: 8px;
+    margin-top: 12px;
 }
 
 .ldl-actions form {
@@ -728,40 +1051,7 @@ input.ldl-date-input.is-active {
     transform: translateY(0);
 }
 
-/*WP7 NAV*/
-
-.wrap h1 {
-	padding-bottom:32px;
-}
-
-.health-check-tabs-wrapper {
-    display: flex;
-    border-bottom: 1px solid #c3c4c7;
-    margin-bottom: 20px;
-}
-
-.health-check-tab {
-    padding: 8px 16px;
-    border-bottom: none;
-    border-radius: 3px 3px 0 0;
-    text-decoration: none;
-    color: #1d2327;
-    font-weight: 500;
-	line-height: 1.5;
-}
-
-.health-check-tab.active,
-.health-check-tab[aria-current="page"] {
-    border-bottom: 1px solid #fff;
-    color: #000;
-    font-weight: 600;
-}
-
-.hide-if-no-js {
-    display: flex;
-}
-
-/* Donation page*/
+/* Donation tab */
 .ldl-donation {
 	text-align: center;
 	font-weight: 600;
@@ -803,15 +1093,31 @@ input.ldl-date-input.is-active {
 .ldl-segment {
     display: inline-flex;
     align-items: center;
-    border: 1px solid #ccc;
-    padding: 4px 10px;
-    border-radius: 4px;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 2px solid var(--ldl-border);
+    border-radius: 6px;
+    background: var(--ldl-card);
+    color: var(--ldl-text);
+    font-size: 12px;
     cursor: pointer;
-    background: #f6f7f7;
+}
+
+.ldl-segment:has(input:checked) {
+    border-color: var(--ldl-accent);
+}
+
+.ldl-segment:has(input:focus-visible) {
+    outline: 2px solid var(--ldl-accent);
+    outline-offset: 2px;
 }
 
 .ldl-segment input {
-    display: none;
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
 }
 
 .ldl-segment input:checked + span {
@@ -848,13 +1154,7 @@ input.ldl-date-input.is-active {
 
 .ldl-levels-actions {
     display: flex;
-    gap: 10px;
-    margin-bottom: 10px;
-}
-
-.ldl-levels-actions .button {
-    min-width: 140px;
-    text-align: center;
+    gap: 8px;
 }
 
 /* Go to top button: lives in the container *around* the scrolling wrapper, so horizontal
@@ -869,7 +1169,7 @@ input.ldl-date-input.is-active {
     right: 24px;
     width: 40px;
     height: 40px;
-    background: #2271b1;
+    background: var(--ldl-accent);
     color: #fff;
     border-radius: 50%;
     display: flex;
@@ -906,6 +1206,24 @@ input[type="search"]::-webkit-search-cancel-button {
 
 
 /* Mobile breakpoint */
+@media (max-width: 900px) {
+    .ldl-row {
+        grid-template-columns: 1fr;
+    }
+
+    .ldl-app .health-check-tab {
+        padding: 8px 11px;
+        font-size: 13px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ldl-app .components-form-toggle__track,
+    .ldl-app .components-form-toggle__thumb {
+        transition: none;
+    }
+}
+
 @media (max-width: 600px) {
     .ldl-filters {
         flex-direction: column;

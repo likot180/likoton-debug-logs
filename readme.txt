@@ -3,11 +3,11 @@ Contributors: likoton
 Tags: logs, debug, developer, tools, php
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0-standalone.html
 
-A lightweight debugging plugin that collects PHP, WordPress, REST API and login logs with filters, date range, bulk actions, an ignore list, dark mode and CSV export.
+Collect PHP, WordPress, REST API and login logs with filters, bulk actions, an ignore list, dark theme and CSV export.
 
 == Description ==
 
@@ -66,12 +66,13 @@ Perfect for developers, administrators and anyone who needs a clear view of what
 ### Duplicate Throttling
 - Skip writing a new row when the same level, source and message was logged within a chosen interval  
 
-### Dark Mode
-- WordPress 7-style toggle  
+### Panel Theme
+- System, Light or Dark, applied instantly  
+- "System" follows the operating system setting  
 - Applies to all plugin pages  
 
 ### Settings
-- Dark mode  
+- Panel theme (System, Light, Dark)  
 - Log retention (30m → 1 month)  
 - Capability required to view logs  
 - Auto-save via AJAX with toast notification  
@@ -179,6 +180,13 @@ Yes, each site has its own logs table.
 3. Settings in dark mode
 
 ## Changelog ##
+
+2.2.0
+- New look of the admin screens: tabs switched without reloading (also from the admin menu), settings grouped in cards, save status indicator
+- Panel theme can be set to System, Light or Dark and is applied instantly
+- Unified blue colour of buttons, checkboxes, switches and the date picker
+- Better readability in the dark theme: select lists and unavailable actions
+- Newly ignored records show up on the Ignored tab without refreshing the page
 
 2.1.0
 - Added an ignore list: selected recurring log entries are no longer saved to the database

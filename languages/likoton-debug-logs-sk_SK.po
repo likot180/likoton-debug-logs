@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: LiKoToN Debug Logs 2.1.0\n"
+"Project-Id-Version: LiKoToN Debug Logs 2.2.0\n"
 "POT-Creation-Date: \n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
@@ -313,3 +313,30 @@ msgstr "Zrušiť"
 
 msgid "Delete"
 msgstr "Odstrániť"
+
+msgid "Saving…"
+msgstr "Ukladá sa…"
+
+msgid "Error – retry"
+msgstr "Chyba – skúsiť znova"
+
+msgid "Basics"
+msgstr "Základné"
+
+msgid "Recording"
+msgstr "Zaznamenávanie"
+
+msgid "Access"
+msgstr "Prístup"
+
+msgid "Panel theme"
+msgstr "Motív panela"
+
+msgid "System"
+msgstr "Systémový"
+
+msgid "Light"
+msgstr "Svetlý"
+
+msgid "Dark"
+msgstr "Tmavý"
